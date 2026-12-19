@@ -1,0 +1,1655 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GeorgiaInvest.ge — Buy, Rent & Invest in Georgia Real Estate</title>
+  <meta name="description" content="Georgia's premier real estate portal. Buy, sell, rent long-term or book daily stays in Batumi, Tbilisi, Kobuleti, and Gonio with live ROI analytics and interactive maps." />
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Leaflet.js CSS (OpenStreetMap) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            navy: {
+              950: '#020617',
+              900: '#0f172a',
+              800: '#1e293b',
+              700: '#334155'
+            },
+            emerald: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Card hover elevation */
+    .prop-card {
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .prop-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 18px 32px -14px rgba(15, 23, 42, 0.14);
+      border-color: #cbd5e1;
+    }
+    .prop-card.highlighted {
+      border-color: #059669 !important;
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.2), 0 18px 32px -14px rgba(15, 23, 42, 0.18);
+    }
+
+    /* Custom Leaflet price pins */
+    .price-pin {
+      background: #0f172a;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 9999px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.35);
+      white-space: nowrap;
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    .price-pin:hover, .price-pin.active-pin {
+      background: #059669;
+      transform: scale(1.12);
+      z-index: 1000 !important;
+    }
+    .price-pin.vip-pin {
+      background: #d97706;
+    }
+
+    .leaflet-popup-content-wrapper {
+      border-radius: 16px;
+      padding: 0;
+      overflow: hidden;
+      box-shadow: 0 20px 35px -10px rgba(15, 23, 42, 0.25);
+    }
+    .leaflet-popup-content {
+      margin: 0 !important;
+      width: 240px !important;
+    }
+
+    /* Smooth modal animation */
+    .modal-pop {
+      animation: modalPop 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes modalPop {
+      from { opacity: 0; transform: translateY(14px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+  </style>
+</head>
+<body class="antialiased flex flex-col min-h-screen">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed top-20 right-4 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ========================================================= -->
+  <!-- TOP UTILITY BAR (Currency, Language, Quick Info)          -->
+  <!-- ========================================================= -->
+  <div class="bg-navy-900 text-slate-300 text-xs border-b border-navy-800">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-9 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3 min-w-0 truncate">
+        <span class="inline-flex items-center gap-1.5 text-emerald-400 font-semibold">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          Live Market Index
+        </span>
+        <span class="hidden sm:inline text-slate-400">Batumi Avg: <strong class="text-white">$1,380/m²</strong> · Tbilisi: <strong class="text-white">$1,690/m²</strong> · Kobuleti: <strong class="text-white">$1,050/m²</strong></span>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Multi-Currency Live Switcher -->
+        <div class="inline-flex items-center bg-navy-800 rounded-lg p-0.5 border border-navy-700">
+          <button type="button" data-currency="USD" class="currency-btn px-2 py-0.5 rounded-md text-[11px] font-bold transition-all bg-emerald-600 text-white">USD $</button>
+          <button type="button" data-currency="EUR" class="currency-btn px-2 py-0.5 rounded-md text-[11px] font-bold transition-all text-slate-300 hover:text-white">EUR €</button>
+          <button type="button" data-currency="GEL" class="currency-btn px-2 py-0.5 rounded-md text-[11px] font-bold transition-all text-slate-300 hover:text-white">GEL ₾</button>
+        </div>
+
+        <!-- Language Switcher -->
+        <select id="langSelect" aria-label="Language" class="bg-navy-800 border border-navy-700 text-white text-[11px] font-bold rounded-lg px-2 py-0.5 focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer">
+          <option value="en">EN</option>
+          <option value="ka">KA</option>
+          <option value="ru">RU</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MAIN STICKY HEADER                                        -->
+  <!-- ========================================================= -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Brand Logo -->
+      <a href="#top" class="flex items-center gap-2.5 shrink-0 group">
+        <div class="w-10 h-10 rounded-xl bg-navy-900 flex items-center justify-center shadow-sm group-hover:bg-emerald-600 transition-colors">
+          <!-- Sleek geometric house + chart logo -->
+          <svg class="w-6 h-6 text-white" viewBox="0 0 28 28" fill="none">
+            <path d="M4 13L14 5L24 13V23C24 23.5523 23.5523 24 23 24H5C4.44772 24 4 23.5523 4 23V13Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M9 19L12.5 15.5L15.5 18L19.5 13" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="19.5" cy="13" r="1.5" fill="#10b981"/>
+          </svg>
+        </div>
+        <div class="leading-none">
+          <div class="font-extrabold text-lg sm:text-xl tracking-tight text-navy-900">
+            Georgia<span class="text-emerald-600">Invest</span><span class="text-slate-400 font-semibold text-sm">.ge</span>
+          </div>
+          <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mt-0.5 hidden sm:block" data-i18n="brandTag">Buy • Rent • Invest</div>
+        </div>
+      </a>
+
+      <!-- Center Mode Switcher (Desktop) -->
+      <nav class="hidden lg:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold">
+        <button type="button" data-mode="All" class="mode-tab px-3.5 py-1.5 rounded-lg bg-white text-navy-900 shadow-sm transition-all" data-i18n="modeAll">All</button>
+        <button type="button" data-mode="Buy" class="mode-tab px-3.5 py-1.5 rounded-lg text-slate-600 hover:text-navy-900 transition-all" data-i18n="modeBuy">Buy / Sell</button>
+        <button type="button" data-mode="Rent" class="mode-tab px-3.5 py-1.5 rounded-lg text-slate-600 hover:text-navy-900 transition-all" data-i18n="modeRent">Long-Term Rent</button>
+        <button type="button" data-mode="Daily" class="mode-tab px-3.5 py-1.5 rounded-lg text-slate-600 hover:text-navy-900 transition-all" data-i18n="modeDaily">Daily / Short-Term</button>
+      </nav>
+
+      <!-- Right Action Buttons -->
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Map / List Split Toggle -->
+        <button type="button" id="viewToggleBtn" onclick="toggleMapView()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-navy-900 text-xs font-bold transition-colors">
+          <i id="viewToggleIcon" class="fa-solid fa-map-location-dot text-emerald-600"></i>
+          <span id="viewToggleText" class="hidden sm:inline" data-i18n="btnMapView">Map View</span>
+        </button>
+
+        <!-- Saved Favorites -->
+        <button type="button" id="savedBtn" onclick="toggleSavedOnly()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-navy-900 text-xs font-bold transition-colors">
+          <i class="fa-solid fa-heart text-rose-500"></i>
+          <span class="hidden md:inline" data-i18n="btnSaved">Saved</span>
+          <span id="savedBadge" class="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-600 text-[10px] font-extrabold">0</span>
+        </button>
+
+        <!-- + Post Property (2 sec) -->
+        <button type="button" onclick="openPostModal()" class="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-colors">
+          <i class="fa-solid fa-plus"></i>
+          <span class="hidden sm:inline" data-i18n="btnPost">Post Property (2s)</span>
+          <span class="sm:hidden">Post</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================= -->
+  <!-- HERO + COMBINED SEARCH & FILTER ENGINE                    -->
+  <!-- ========================================================= -->
+  <section id="top" class="bg-white border-b border-slate-200">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+      <!-- Compact Hero Heading -->
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-3 mb-4">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-navy-900" data-i18n="heroTitle">
+            Buy, Rent & Invest in Georgia Real Estate
+          </h1>
+          <p class="text-sm text-slate-500 mt-0.5" data-i18n="heroSub">
+            Verified properties in Batumi, Tbilisi, Kobuleti & Gonio — with live ROI data, interactive maps & instant owner chat.
+          </p>
+        </div>
+        <div class="flex items-center gap-2 text-xs font-semibold">
+          <a href="#marketGuides" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-navy-900 transition-colors">
+            <i class="fa-solid fa-chart-line text-emerald-600"></i>
+            <span data-i18n="linkGuides">District ROI Guides</span>
+          </a>
+          <button type="button" onclick="saveCurrentSearch()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition-colors">
+            <i class="fa-regular fa-bookmark"></i>
+            <span data-i18n="btnSaveSearch">Save Search</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Transaction Tabs -->
+      <div class="flex lg:hidden items-center gap-1.5 overflow-x-auto no-scrollbar pb-3">
+        <button type="button" data-mode="All" class="mode-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold bg-navy-900 text-white" data-i18n="modeAll">All</button>
+        <button type="button" data-mode="Buy" class="mode-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600" data-i18n="modeBuy">Buy / Sell</button>
+        <button type="button" data-mode="Rent" class="mode-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600" data-i18n="modeRent">Long-Term Rent</button>
+        <button type="button" data-mode="Daily" class="mode-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600" data-i18n="modeDaily">Daily / Short-Term</button>
+      </div>
+
+      <!-- Search & Filter Grid -->
+      <div class="bg-slate-50 rounded-2xl p-3.5 sm:p-4 border border-slate-200/90">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
+          <!-- Keyword / Code / Complex -->
+          <div class="lg:col-span-3">
+            <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1" data-i18n="lblKeyword">Search / Code / Complex</label>
+            <div class="relative">
+              <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="filterKeyword" type="text" placeholder="GI-1042, Orbi City, Batumi..." class="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+
+          <!-- City / District -->
+          <div class="lg:col-span-2">
+            <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1" data-i18n="lblDistrict">City / District</label>
+            <select id="filterDistrict" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+              <option value="All">All Georgia</option>
+              <option value="Batumi">Batumi (All)</option>
+              <option value="Old Batumi">Old Batumi</option>
+              <option value="New Boulevard">New Boulevard</option>
+              <option value="Seafront/Orbi">Seafront / Orbi</option>
+              <option value="Gonio">Gonio</option>
+              <option value="Chakvi">Chakvi</option>
+              <option value="Kobuleti">Kobuleti</option>
+              <option value="Tbilisi">Tbilisi (All)</option>
+              <option value="Vake">Vake (Tbilisi)</option>
+              <option value="Saburtalo">Saburtalo (Tbilisi)</option>
+              <option value="Old Tbilisi">Old Tbilisi</option>
+              <option value="Gudauri">Gudauri</option>
+            </select>
+          </div>
+
+          <!-- Property Type -->
+          <div class="lg:col-span-2">
+            <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1" data-i18n="lblPropType">Property Type</label>
+            <select id="filterPropType" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+              <option value="All">All Types</option>
+              <option value="Apartment">Apartment</option>
+              <option value="Villa">Villa</option>
+              <option value="Commercial">Commercial</option>
+              <option value="Land">Land</option>
+              <option value="New Complex">New Complex</option>
+            </select>
+          </div>
+
+          <!-- Rooms -->
+          <div class="lg:col-span-1">
+            <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1" data-i18n="lblRooms">Rooms</label>
+            <select id="filterRooms" class="w-full px-2 py-2 rounded-xl border border-slate-200 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+              <option value="All">Any</option>
+              <option value="0">Studio</option>
+              <option value="1">1 BR</option>
+              <option value="2">2 BR</option>
+              <option value="3">3+ BR</option>
+            </select>
+          </div>
+
+          <!-- Price Max -->
+          <div class="lg:col-span-2">
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider" data-i18n="lblMaxPrice">Max Price (USD)</label>
+              <span id="maxPriceLabel" class="text-[10px] font-extrabold text-emerald-600">Any</span>
+            </div>
+            <input id="filterMaxPrice" type="range" min="50" max="350000" step="50" value="350000" class="w-full accent-emerald-600 mt-1.5 cursor-pointer" />
+          </div>
+
+          <!-- Sort -->
+          <div class="lg:col-span-2">
+            <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1" data-i18n="lblSort">Sort By</label>
+            <select id="sortBy" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+              <option value="featured">Featured / VIP</option>
+              <option value="newest">Newest</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+              <option value="sqm-asc">Price/m²: Lowest</option>
+              <option value="yield-desc">Highest Yield / Rating</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Quick Amenity Chips + Results Counter -->
+        <div class="mt-3 pt-3 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider shrink-0 mr-1">Amenities:</span>
+            <button type="button" data-amenity="Sea View" class="amenity-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 hover:border-emerald-500 transition-colors">Sea View</button>
+            <button type="button" data-amenity="Central Heating" class="amenity-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 hover:border-emerald-500 transition-colors">Central Heating</button>
+            <button type="button" data-amenity="Gas" class="amenity-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 hover:border-emerald-500 transition-colors">Gas</button>
+            <button type="button" data-amenity="AC" class="amenity-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 hover:border-emerald-500 transition-colors">AC</button>
+            <button type="button" data-amenity="Pet-Friendly" class="amenity-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 hover:border-emerald-500 transition-colors">Pet-Friendly</button>
+            <button type="button" data-amenity="Parking" class="amenity-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 hover:border-emerald-500 transition-colors">Parking</button>
+            <button type="button" data-amenity="Pool" class="amenity-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 hover:border-emerald-500 transition-colors">Pool</button>
+            <button type="button" data-amenity="Wi-Fi" class="amenity-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 hover:border-emerald-500 transition-colors">High-Speed Wi-Fi</button>
+          </div>
+
+          <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0 text-xs">
+            <span class="text-slate-500"><strong id="resultsCount" class="text-navy-900">0</strong> properties</span>
+            <button type="button" onclick="resetFilters()" class="font-bold text-emerald-600 hover:text-emerald-700 underline underline-offset-2" data-i18n="btnReset">Reset</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- MAIN LISTINGS AREA (Grid View OR Split Map View)          -->
+  <!-- ========================================================= -->
+  <main id="listingsSection" class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div id="savedFilterBanner" class="hidden mb-4 px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center justify-between">
+      <span><i class="fa-solid fa-heart mr-1.5"></i> Showing only your saved favorites.</span>
+      <button type="button" onclick="toggleSavedOnly()" class="underline font-bold">Show all properties</button>
+    </div>
+
+    <div id="workspaceContainer" class="grid grid-cols-1 gap-6">
+      <!-- Listings Column -->
+      <div id="listingsColumn">
+        <div id="listingsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <!-- Cards injected by JS -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="hidden text-center py-16 bg-white rounded-2xl border border-slate-200">
+          <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-xl">
+            <i class="fa-solid fa-house-circle-xmark"></i>
+          </div>
+          <h3 class="text-base font-bold text-navy-900">No properties match your filters</h3>
+          <p class="text-xs text-slate-500 mt-1 mb-4">Try clearing a filter or post your own property in 2 seconds.</p>
+          <button type="button" onclick="resetFilters()" class="px-4 py-2 rounded-xl bg-navy-900 text-white text-xs font-bold hover:bg-emerald-600 transition-colors">Reset Filters</button>
+        </div>
+      </div>
+
+      <!-- Interactive Leaflet Map Column (Hidden until Split Map View is toggled) -->
+      <div id="mapColumn" class="hidden lg:sticky lg:top-[84px] h-[460px] lg:h-[calc(100vh-110px)] rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-slate-100">
+        <div id="propertyMap" class="w-full h-full z-10"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- NEIGHBORHOOD & MARKET GUIDES (Korter + XMetr Style)       -->
+  <!-- ========================================================= -->
+  <section id="marketGuides" class="bg-white border-t border-slate-200 py-12">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
+        <div>
+          <span class="text-xs font-bold text-emerald-600 uppercase tracking-wider">Korter + XMetr Market Intelligence</span>
+          <h2 class="text-2xl font-extrabold text-navy-900 mt-0.5" data-i18n="guidesTitle">Neighborhood & ROI Guides</h2>
+        </div>
+        <p class="text-xs text-slate-500">Click any district to instantly filter live listings.</p>
+      </div>
+
+      <div id="districtGuidesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- FOOTER                                                    -->
+  <!-- ========================================================= -->
+  <footer class="bg-navy-900 text-slate-300 border-t border-navy-800">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-8 border-b border-navy-800">
+        <div>
+          <div class="font-extrabold text-lg text-white mb-2">Georgia<span class="text-emerald-400">Invest</span>.ge</div>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Georgia's unified Buy, Rent & Invest property portal combining dense specs, live ROI calculators, interactive maps, and instant owner/bot chat.
+          </p>
+        </div>
+        <div>
+          <h4 class="text-white text-xs font-bold uppercase tracking-wider mb-3">Quick Links</h4>
+          <ul class="space-y-1.5 text-xs text-slate-400">
+            <li><button type="button" onclick="setMode('Buy')" class="hover:text-emerald-400">Buy / Investment Properties</button></li>
+            <li><button type="button" onclick="setMode('Rent')" class="hover:text-emerald-400">Long-Term Rentals</button></li>
+            <li><button type="button" onclick="setMode('Daily')" class="hover:text-emerald-400">Daily / Short Stays</button></li>
+            <li><button type="button" onclick="openPostModal()" class="hover:text-emerald-400">+ Post Property (2 sec)</button></li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="text-white text-xs font-bold uppercase tracking-wider mb-3">Top Cities</h4>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="filterByDistrict('Batumi')" class="px-2.5 py-1 rounded-lg bg-navy-800 hover:bg-emerald-600 text-xs transition-colors">Batumi</button>
+            <button type="button" onclick="filterByDistrict('Tbilisi')" class="px-2.5 py-1 rounded-lg bg-navy-800 hover:bg-emerald-600 text-xs transition-colors">Tbilisi</button>
+            <button type="button" onclick="filterByDistrict('Kobuleti')" class="px-2.5 py-1 rounded-lg bg-navy-800 hover:bg-emerald-600 text-xs transition-colors">Kobuleti</button>
+            <button type="button" onclick="filterByDistrict('Gonio')" class="px-2.5 py-1 rounded-lg bg-navy-800 hover:bg-emerald-600 text-xs transition-colors">Gonio</button>
+          </div>
+        </div>
+        <div>
+          <h4 class="text-white text-xs font-bold uppercase tracking-wider mb-3">Contact & Support</h4>
+          <ul class="space-y-1.5 text-xs text-slate-400">
+            <li><i class="fa-solid fa-phone text-emerald-400 mr-1.5"></i> +995 555 10 20 30</li>
+            <li><i class="fa-solid fa-envelope text-emerald-400 mr-1.5"></i> info@georgiainvest.ge</li>
+            <li><i class="fa-solid fa-location-dot text-emerald-400 mr-1.5"></i> Batumi & Tbilisi, Georgia</li>
+          </ul>
+        </div>
+      </div>
+      <div class="pt-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+        <span>© 2026 GeorgiaInvest.ge — All rights reserved.</span>
+        <span>Rates: 1 USD ≈ 0.92 EUR ≈ 2.75 GEL (indicative)</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 1: PROPERTY DETAIL (ALL-IN-ONE)                     -->
+  <!-- ========================================================= -->
+  <div id="detailModal" class="hidden fixed inset-0 z-50 bg-navy-950/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5 overflow-y-auto">
+    <div class="modal-pop bg-white w-full max-w-5xl rounded-3xl shadow-2xl overflow-hidden max-h-[93vh] flex flex-col">
+      <!-- Header -->
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0 bg-slate-50">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="detailCode" class="px-2 py-0.5 rounded-md bg-navy-900 text-white text-[11px] font-bold"></span>
+          <span id="detailModeBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700"></span>
+          <span id="detailComplex" class="text-xs font-semibold text-slate-500"></span>
+        </div>
+        <button type="button" onclick="closeDetailModal()" class="w-8 h-8 rounded-full hover:bg-slate-200 flex items-center justify-center text-slate-600">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Body -->
+      <div class="overflow-y-auto flex-1 grid grid-cols-1 lg:grid-cols-12">
+        <!-- Left: Gallery + Specs + Calculator/Calendar (7 cols) -->
+        <div class="lg:col-span-7 p-5 space-y-5">
+          <!-- Photo Carousel -->
+          <div class="rounded-2xl overflow-hidden bg-navy-950 relative">
+            <img id="detailMainImg" src="" alt="" class="w-full h-64 sm:h-80 object-cover" />
+            <button type="button" onclick="moveDetailCarousel(-1)" class="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/55 hover:bg-black/80 text-white flex items-center justify-center"><i class="fa-solid fa-chevron-left"></i></button>
+            <button type="button" onclick="moveDetailCarousel(1)" class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/55 hover:bg-black/80 text-white flex items-center justify-center"><i class="fa-solid fa-chevron-right"></i></button>
+            <span id="detailPhotoCounter" class="absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-black/65 text-white text-xs font-bold"></span>
+          </div>
+          <div id="detailThumbs" class="flex gap-2 overflow-x-auto no-scrollbar"></div>
+
+          <!-- Title & Description -->
+          <div>
+            <h2 id="detailTitle" class="text-xl font-extrabold text-navy-900"></h2>
+            <p id="detailLocationLine" class="text-xs font-semibold text-slate-500 mt-1"></p>
+            <p id="detailDesc" class="text-sm text-slate-600 leading-relaxed mt-3"></p>
+          </div>
+
+          <!-- Complete Specs Grid -->
+          <div>
+            <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5">Complete Specifications</h3>
+            <div id="detailSpecsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+          </div>
+
+          <!-- Amenities -->
+          <div id="detailAmenities" class="flex flex-wrap gap-1.5"></div>
+
+          <!-- ROI / Mortgage Calculator (for Buy listings) -->
+          <div id="roiCalculatorBox" class="hidden rounded-2xl bg-emerald-50/70 border border-emerald-200 p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-extrabold text-navy-900"><i class="fa-solid fa-calculator text-emerald-600 mr-1.5"></i>Mini ROI & Mortgage Calculator</h3>
+              <span id="calcYieldBadge" class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold"></span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div>
+                <label class="block font-semibold text-slate-600 mb-1">Down Payment (%)</label>
+                <input id="calcDownPct" type="number" value="20" min="0" max="90" oninput="updateRoiCalc()" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-bold" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-600 mb-1">Interest Rate (%)</label>
+                <input id="calcRate" type="number" value="7.5" step="0.1" min="1" max="20" oninput="updateRoiCalc()" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-bold" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-600 mb-1">Term (Years)</label>
+                <input id="calcYears" type="number" value="15" min="1" max="30" oninput="updateRoiCalc()" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-bold" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 pt-2 border-t border-emerald-200/80 text-xs">
+              <div>
+                <div class="text-slate-500">Est. Monthly Mortgage</div>
+                <div id="calcMonthlyPayment" class="text-base font-extrabold text-navy-900"></div>
+              </div>
+              <div>
+                <div class="text-slate-500">Est. Monthly Rent Income</div>
+                <div id="calcMonthlyRent" class="text-base font-extrabold text-emerald-700"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Pricing + Availability Calendar + Host Card (5 cols) -->
+        <div class="lg:col-span-5 p-5 bg-slate-50 border-t lg:border-t-0 lg:border-l border-slate-200 space-y-4">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+            <div id="detailPriceMain" class="text-2xl font-extrabold text-emerald-600"></div>
+            <div id="detailPriceSub" class="text-xs font-semibold text-slate-500 mt-0.5"></div>
+          </div>
+
+          <!-- Availability / Viewing Calendar Widget -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+            <h3 class="text-xs font-bold text-navy-900 uppercase tracking-wider"><i class="fa-regular fa-calendar-check text-emerald-600 mr-1.5"></i>Schedule Viewing / Check Dates</h3>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <label class="block text-slate-500 font-semibold mb-1">Check-in / Date</label>
+                <input id="calDateIn" type="date" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 font-medium" />
+              </div>
+              <div>
+                <label class="block text-slate-500 font-semibold mb-1">Check-out (opt.)</label>
+                <input id="calDateOut" type="date" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 font-medium" />
+              </div>
+            </div>
+            <button type="button" onclick="requestViewingDates()" class="w-full py-2.5 rounded-xl bg-navy-900 hover:bg-emerald-600 text-white text-xs font-bold transition-colors">
+              Request Viewing / Availability
+            </button>
+          </div>
+
+          <!-- Host / Agent Card -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-full bg-navy-900 text-emerald-400 flex items-center justify-center font-extrabold text-sm">
+                GI
+              </div>
+              <div>
+                <div id="detailAgentName" class="text-sm font-extrabold text-navy-900"></div>
+                <div class="text-[11px] font-semibold text-emerald-600"><i class="fa-solid fa-circle-check mr-1"></i>Verified Partner</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-2">
+              <a id="detailCallLink" href="#" class="w-full py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold text-center transition-colors">
+                <i class="fa-solid fa-phone mr-1.5"></i><span id="detailPhoneText"></span>
+              </a>
+              <div class="grid grid-cols-2 gap-2">
+                <a id="detailWaLink" href="#" target="_blank" rel="noopener" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold text-center transition-colors">
+                  <i class="fa-brands fa-whatsapp mr-1"></i> WhatsApp
+                </a>
+                <a id="detailTgLink" href="#" target="_blank" rel="noopener" class="py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold text-center transition-colors">
+                  <i class="fa-brands fa-telegram mr-1"></i> Telegram
+                </a>
+              </div>
+              <button type="button" onclick="openChatWithListing()" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-navy-900 text-xs font-bold transition-colors border border-slate-200">
+                <i class="fa-solid fa-comments text-emerald-600 mr-1.5"></i> Message Host (In-App Chat)
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 2: 2-SECOND DIRECT PROPERTY UPLOAD                  -->
+  <!-- ========================================================= -->
+  <div id="postModal" class="hidden fixed inset-0 z-50 bg-navy-950/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5 overflow-y-auto">
+    <div class="modal-pop bg-white w-full max-w-xl rounded-3xl shadow-2xl overflow-hidden max-h-[93vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-emerald-50/70 shrink-0">
+        <div>
+          <h3 class="text-lg font-extrabold text-navy-900">Post Property in 2 Seconds</h3>
+          <p class="text-xs text-slate-600">Photos auto-compress & go live instantly on Grid + Map.</p>
+        </div>
+        <button type="button" onclick="closePostModal()" class="w-8 h-8 rounded-full hover:bg-slate-200 text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <form id="postForm" onsubmit="handlePostSubmit(event)" class="p-5 overflow-y-auto space-y-3.5 text-sm">
+        <!-- Drag & Drop Photos -->
+        <div>
+          <label class="block text-xs font-bold text-navy-900 uppercase tracking-wider mb-1">Photos (up to 6)</label>
+          <div id="postDropZone" class="relative border-2 border-dashed border-emerald-400 bg-emerald-50/40 hover:bg-emerald-50 rounded-2xl p-4 text-center cursor-pointer transition-colors">
+            <input type="file" id="postPhotoInput" accept="image/*" multiple class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+            <i class="fa-solid fa-cloud-arrow-up text-2xl text-emerald-600 mb-1"></i>
+            <p class="text-xs font-bold text-navy-900">Tap to choose or drag & drop photos</p>
+          </div>
+          <div id="postPreviewGrid" class="hidden grid grid-cols-3 sm:grid-cols-6 gap-2 mt-2"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Transaction *</label>
+            <select id="postMode" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold">
+              <option value="Buy">Buy / Sell</option>
+              <option value="Rent" selected>Monthly Rent</option>
+              <option value="Daily">Daily / Short Stay</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Property Type</label>
+            <select id="postType" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold">
+              <option value="Apartment">Apartment</option>
+              <option value="Villa">Villa</option>
+              <option value="Commercial">Commercial</option>
+              <option value="Land">Land</option>
+              <option value="New Complex">New Complex</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">City / District *</label>
+            <select id="postDistrict" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold">
+              <option value="Old Batumi">Old Batumi</option>
+              <option value="New Boulevard">New Boulevard</option>
+              <option value="Seafront/Orbi">Seafront / Orbi</option>
+              <option value="Gonio">Gonio</option>
+              <option value="Kobuleti">Kobuleti</option>
+              <option value="Vake">Vake (Tbilisi)</option>
+              <option value="Saburtalo">Saburtalo (Tbilisi)</option>
+              <option value="Old Tbilisi">Old Tbilisi</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Price (USD) *</label>
+            <input id="postPrice" type="number" required min="1" placeholder="e.g. 650 or 85000" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Area (m²)</label>
+            <input id="postArea" type="number" value="50" min="10" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Rooms</label>
+            <select id="postRooms" class="w-full px-2 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold">
+              <option value="0">Studio</option>
+              <option value="1" selected>1 BR</option>
+              <option value="2">2 BR</option>
+              <option value="3">3+ BR</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Floor</label>
+            <input id="postFloor" type="text" value="5/18" placeholder="5/18" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Title / Complex *</label>
+          <input id="postTitle" type="text" required placeholder="e.g. Alliance Palace Sea View 1BR" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 items-end">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Phone Number *</label>
+            <input id="postPhone" type="tel" required placeholder="+995 555 12 34 56" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+          </div>
+          <label class="inline-flex items-center gap-2 pb-2 text-xs font-semibold text-slate-700 cursor-pointer">
+            <input id="postWaToggle" type="checkbox" checked class="accent-emerald-600 w-4 h-4" />
+            WhatsApp available
+          </label>
+        </div>
+
+        <div>
+          <span class="block text-xs font-bold text-slate-600 mb-1.5">Amenities</span>
+          <div class="flex flex-wrap gap-1.5 text-[11px] font-semibold">
+            <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 cursor-pointer"><input type="checkbox" value="Sea View" class="post-am accent-emerald-600" /> Sea View</label>
+            <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 cursor-pointer"><input type="checkbox" value="Central Heating" class="post-am accent-emerald-600" checked /> Central Heating</label>
+            <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 cursor-pointer"><input type="checkbox" value="Gas" class="post-am accent-emerald-600" /> Gas</label>
+            <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 cursor-pointer"><input type="checkbox" value="AC" class="post-am accent-emerald-600" checked /> AC</label>
+            <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 cursor-pointer"><input type="checkbox" value="Pet-Friendly" class="post-am accent-emerald-600" /> Pet-Friendly</label>
+            <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 cursor-pointer"><input type="checkbox" value="Parking" class="post-am accent-emerald-600" /> Parking</label>
+            <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 cursor-pointer"><input type="checkbox" value="Pool" class="post-am accent-emerald-600" /> Pool</label>
+            <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 cursor-pointer"><input type="checkbox" value="Wi-Fi" class="post-am accent-emerald-600" checked /> Wi-Fi</label>
+          </div>
+        </div>
+
+        <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md transition-colors">
+          Publish Instantly
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- BUILT-IN AI ASSISTANT BOT & LIVE CHAT WIDGET              -->
+  <!-- ========================================================= -->
+  <div class="fixed bottom-5 right-5 z-50 flex flex-col items-end">
+    <!-- Chat Panel -->
+    <div id="chatWidgetPanel" class="hidden mb-3 w-[340px] sm:w-[370px] h-[480px] bg-white rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden modal-pop">
+      <!-- Chat Header -->
+      <div class="bg-navy-900 text-white px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-full bg-emerald-500 flex items-center justify-center text-navy-950 font-extrabold text-xs">
+            <i class="fa-solid fa-robot"></i>
+          </div>
+          <div>
+            <div class="text-xs font-extrabold">GeorgiaInvest AI & Chat</div>
+            <div class="text-[10px] text-emerald-400 font-semibold">● Online — Instant Search & Handoff</div>
+          </div>
+        </div>
+        <button type="button" onclick="toggleChatWidget()" class="text-slate-300 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <!-- Mode Tabs -->
+      <div class="grid grid-cols-2 text-xs font-bold border-b border-slate-200 bg-slate-50">
+        <button type="button" id="chatTabBot" onclick="switchChatTab('bot')" class="py-2 bg-white text-emerald-700 border-b-2 border-emerald-600">AI Assistant</button>
+        <button type="button" id="chatTabHost" onclick="switchChatTab('host')" class="py-2 text-slate-500 hover:text-navy-900">Host / Agent Inquiry</button>
+      </div>
+
+      <!-- BOT TAB -->
+      <div id="chatBotView" class="flex-1 flex flex-col overflow-hidden">
+        <div id="chatMessages" class="flex-1 p-3.5 overflow-y-auto space-y-2.5 text-xs bg-slate-50/60"></div>
+
+        <!-- Quick Reply Chips -->
+        <div class="px-3 py-2 border-t border-slate-100 flex gap-1.5 overflow-x-auto no-scrollbar bg-white">
+          <button type="button" onclick="sendBotQuick('Find Sea View Rent')" class="shrink-0 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">Find Sea View Rent</button>
+          <button type="button" onclick="sendBotQuick('High ROI Investments')" class="shrink-0 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-semibold">High ROI Investments</button>
+          <button type="button" onclick="sendBotQuick('How to List?')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold">How to List?</button>
+          <button type="button" onclick="sendBotQuick('Contact Human Agent')" class="shrink-0 px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 text-[11px] font-semibold">Human Agent</button>
+        </div>
+
+        <form onsubmit="handleChatSubmit(event)" class="p-2.5 border-t border-slate-200 bg-white flex gap-2">
+          <input id="chatInput" type="text" placeholder="Ask e.g. 'Batumi buy' or 'Vake'..." class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <button type="submit" class="px-3.5 py-2 rounded-xl bg-navy-900 hover:bg-emerald-600 text-white text-xs font-bold transition-colors"><i class="fa-solid fa-paper-plane"></i></button>
+        </form>
+      </div>
+
+      <!-- HOST INQUIRY TAB -->
+      <div id="chatHostView" class="hidden flex-1 p-4 overflow-y-auto bg-white">
+        <form onsubmit="handleHostInquiry(event)" class="space-y-3 text-xs">
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Listing Code (optional)</label>
+            <input id="hostCodeInput" type="text" placeholder="e.g. GI-1042" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Your Name *</label>
+            <input id="hostNameInput" type="text" required placeholder="Giorgi Beridze" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Phone / WhatsApp *</label>
+            <input id="hostPhoneInput" type="tel" required placeholder="+995 555 ..." class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Message *</label>
+            <textarea id="hostMsgInput" rows="3" required placeholder="I'd like to schedule a viewing..." class="w-full px-3 py-2 rounded-xl border border-slate-200"></textarea>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Send Inquiry to Agent</button>
+          <div class="pt-2 flex gap-2">
+            <a href="https://wa.me/995555102030" target="_blank" class="flex-1 py-2 rounded-xl bg-emerald-50 text-emerald-700 font-bold text-center border border-emerald-200"><i class="fa-brands fa-whatsapp mr-1"></i> WhatsApp</a>
+            <a href="https://t.me/+995555102030" target="_blank" class="flex-1 py-2 rounded-xl bg-sky-50 text-sky-700 font-bold text-center border border-sky-200"><i class="fa-brands fa-telegram mr-1"></i> Telegram</a>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Floating Chat Toggle Button -->
+    <button type="button" onclick="toggleChatWidget()" class="relative w-14 h-14 rounded-full bg-navy-900 hover:bg-emerald-600 text-white shadow-xl flex items-center justify-center text-xl transition-all active:scale-95">
+      <i class="fa-solid fa-comments"></i>
+      <span class="absolute top-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-white"></span>
+    </button>
+  </div>
+
+  <!-- Leaflet.js -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- APPLICATION SCRIPT -->
+  <script>
+    const RATES = { USD: 1, EUR: 0.92, GEL: 2.75 };
+    const SYMBOLS = { USD: '$', EUR: '€', GEL: '₾' };
+    const STORAGE_LISTINGS = 'georgiainvest_user_listings_v1';
+    const STORAGE_SAVED = 'georgiainvest_saved_v1';
+    const STORAGE_SEARCHES = 'georgiainvest_saved_searches_v1';
+
+    // 9 Seeded Realistic Georgian Properties
+    const SEED_PROPERTIES = [
+      {
+        id: 'p1', code: 'GI-1042', mode: 'Buy', propType: 'Apartment', vip: true, verified: true,
+        title: 'Panoramic Seafront 1BR — Alliance Palace',
+        complex: 'Alliance Palace', city: 'Batumi', district: 'Seafront/Orbi',
+        priceUSD: 118000, area: 54, rooms: 1, floor: 24, totalFloors: 41,
+        heating: 'Central Heating', parking: 'Underground', yearBuilt: 2022,
+        distance: '80m to sea', roi: 11.4, estMonthlyRentUSD: 1120, rating: 4.9,
+        phone: '+995 555 11 22 33', agent: 'Nino Kvaratskhelia',
+        lat: 41.6442, lng: 41.6152,
+        amenities: ['Sea View', 'Central Heating', 'AC', 'Parking', 'Pool', 'Wi-Fi'],
+        description: 'Prime investment residence in Batumi\'s iconic Alliance Palace. Full Black Sea panorama, hotel-grade management option, and strong year-round rental demand.',
+        images: [
+          'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=900&q=80',
+          'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=900&q=80',
+          'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=900&q=80'
+        ],
+        createdAt: 1734400900000
+      },
+      {
+        id: 'p2', code: 'GI-1043', mode: 'Daily', propType: 'Apartment', vip: true, verified: true,
+        title: 'Skyline Studio at Orbi City Block C',
+        complex: 'Orbi City', city: 'Batumi', district: 'Seafront/Orbi',
+        priceUSD: 58, area: 33, rooms: 0, floor: 36, totalFloors: 45,
+        heating: 'AC', parking: 'Street', yearBuilt: 2021,
+        distance: '100m to sea', roi: 12.1, estMonthlyRentUSD: 600, rating: 4.9,
+        phone: '+995 599 44 55 66', agent: 'Giorgi Maisuradze',
+        lat: 41.6408, lng: 41.6119,
+        amenities: ['Sea View', 'AC', 'Wi-Fi'],
+        description: 'High-floor short-stay studio facing the Dancing Fountains. Self check-in, balcony coffee table, and 300 Mbps fiber internet.',
+        images: [
+          'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=900&q=80',
+          'https://images.unsplash.com/photo-1493809842364-78817add7ffb?auto=format&fit=crop&w=900&q=80'
+        ],
+        createdAt: 1734400800000
+      },
+      {
+        id: 'p3', code: 'GI-1044', mode: 'Rent', propType: 'Apartment', vip: false, verified: true,
+        title: 'Warm 1BR with Gas Heating — New Boulevard',
+        complex: 'ELT Quarter', city: 'Batumi', district: 'New Boulevard',
+        priceUSD: 520, area: 48, rooms: 1, floor: 9, totalFloors: 19,
+        heating: 'Gas', parking: 'Courtyard', yearBuilt: 2023,
+        distance: '200m to sea', roi: 8.9, estMonthlyRentUSD: 520, rating: 4.7,
+        phone: '+995 577 33 22 11', agent: 'Tamar Gelashvili',
+        lat: 41.6305, lng: 41.6015,
+        amenities: ['Gas', 'Central Heating', 'AC', 'Pet-Friendly', 'Wi-Fi'],
+        description: 'Ideal long-term expat flat steps from Lech and Maria Kaczynski Park. Reliable winter gas heating, dishwasher, and quiet courtyard.',
+        images: [
+          'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=900&q=80',
+          'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=900&q=80'
+        ],
+        createdAt: 1734400700000
+      },
+      {
+        id: 'p4', code: 'GI-1045', mode: 'Buy', propType: 'Apartment', vip: true, verified: true,
+        title: 'Executive 3BR Residence in Vake Hills',
+        complex: 'Vake Hills', city: 'Tbilisi', district: 'Vake',
+        priceUSD: 245000, area: 122, rooms: 3, floor: 11, totalFloors: 16,
+        heating: 'Central Heating', parking: 'Underground', yearBuilt: 2024,
+        distance: '450m to park', roi: 8.2, estMonthlyRentUSD: 1680, rating: 5.0,
+        phone: '+995 595 88 77 66', agent: 'Levan Chikovani',
+        lat: 41.7095, lng: 44.7568,
+        amenities: ['Central Heating', 'Gas', 'AC', 'Parking', 'Pet-Friendly', 'Wi-Fi'],
+        description: 'Luxury turnkey apartment overlooking Vake Park. Designer Italian kitchen, floor-to-ceiling glass, and 2 underground parking spots.',
+        images: [
+          'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=900&q=80',
+          'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=80'
+        ],
+        createdAt: 1734400600000
+      },
+      {
+        id: 'p5', code: 'GI-1046', mode: 'Rent', propType: 'Apartment', vip: false, verified: true,
+        title: 'Renovated 2BR Loft near Europe Square',
+        complex: 'Old Town Heritage', city: 'Batumi', district: 'Old Batumi',
+        priceUSD: 850, area: 76, rooms: 2, floor: 3, totalFloors: 4,
+        heating: 'Gas', parking: 'Street', yearBuilt: 2019,
+        distance: '300m to sea', roi: 7.9, estMonthlyRentUSD: 850, rating: 4.8,
+        phone: '+995 551 90 80 70', agent: 'Ana Lomidze',
+        lat: 41.6498, lng: 41.6378,
+        amenities: ['Gas', 'Central Heating', 'AC', 'Wi-Fi'],
+        description: 'Charming high-ceiling loft on a cobbled street in Old Batumi. Dedicated workspace, oak floors, and immediate access to cafes.',
+        images: [
+          'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=900&q=80',
+          'https://images.unsplash.com/photo-1493809842364-78817add7ffb?auto=format&fit=crop&w=900&q=80'
+        ],
+        createdAt: 1734400500000
+      },
+      {
+        id: 'p6', code: 'GI-1047', mode: 'Buy', propType: 'Villa', vip: true, verified: true,
+        title: 'Private Sea-View Villa with Heated Pool',
+        complex: 'Gonio Estates', city: 'Gonio', district: 'Gonio',
+        priceUSD: 320000, area: 215, rooms: 3, floor: 2, totalFloors: 2,
+        heating: 'Central Heating', parking: 'Private Garage', yearBuilt: 2024,
+        distance: '350m to sea', roi: 10.6, estMonthlyRentUSD: 2800, rating: 4.9,
+        phone: '+995 591 22 33 44', agent: 'Davit Beridze',
+        lat: 41.5721, lng: 41.5715,
+        amenities: ['Sea View', 'Pool', 'Central Heating', 'Gas', 'AC', 'Parking', 'Pet-Friendly'],
+        description: 'Standalone coastal villa perched above Gonio beach with unobstructed sunset views, landscaped garden, and infinity pool.',
+        images: [
+          'https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=900&q=80',
+          'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=80'
+        ],
+        createdAt: 1734400400000
+      },
+      {
+        id: 'p7', code: 'GI-1048', mode: 'Daily', propType: 'Apartment', vip: false, verified: true,
+        title: 'Boutique Terrace Apartment — Old Tbilisi',
+        complex: 'Sololaki House', city: 'Tbilisi', district: 'Old Tbilisi',
+        priceUSD: 95, area: 62, rooms: 1, floor: 4, totalFloors: 4,
+        heating: 'Central Heating', parking: 'Street', yearBuilt: 2020,
+        distance: '250m to metro', roi: 11.0, estMonthlyRentUSD: 980, rating: 4.9,
+        phone: '+995 598 11 22 99', agent: 'Mariam Gogoladze',
+        lat: 41.6892, lng: 44.8035,
+        amenities: ['Central Heating', 'AC', 'Wi-Fi', 'Pet-Friendly'],
+        description: 'Sun-drenched rooftop terrace overlooking Narikala Fortress. Loved by digital nomads and weekend travelers.',
+        images: [
+          'https://images.unsplash.com/photo-1493809842364-78817add7ffb?auto=format&fit=crop&w=900&q=80',
+          'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=900&q=80'
+        ],
+        createdAt: 1734400300000
+      },
+      {
+        id: 'p8', code: 'GI-1049', mode: 'Buy', propType: 'New Complex', vip: false, verified: true,
+        title: 'Kobuleti Pine Beach 2BR Turnkey Flat',
+        complex: 'Pine Bay Residences', city: 'Kobuleti', district: 'Kobuleti',
+        priceUSD: 74000, area: 68, rooms: 2, floor: 6, totalFloors: 10,
+        heating: 'Gas', parking: 'Courtyard', yearBuilt: 2025,
+        distance: '120m to sea', roi: 9.4, estMonthlyRentUSD: 580, rating: 4.7,
+        phone: '+995 558 66 55 44', agent: 'Sandro Mikeladze',
+        lat: 41.8214, lng: 41.7753,
+        amenities: ['Sea View', 'Gas', 'AC', 'Parking', 'Pool', 'Wi-Fi'],
+        description: 'Brand-new coastal development right beside Kobuleti\'s famous pine forest promenade. Attractive entry price per m².',
+        images: [
+          'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=80',
+          'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=900&q=80'
+        ],
+        createdAt: 1734400200000
+      },
+      {
+        id: 'p9', code: 'GI-1050', mode: 'Rent', propType: 'Commercial', vip: false, verified: true,
+        title: 'Modern 2BR / Office Suite — Saburtalo',
+        complex: 'Axis Towers Area', city: 'Tbilisi', district: 'Saburtalo',
+        priceUSD: 1150, area: 88, rooms: 2, floor: 7, totalFloors: 22,
+        heating: 'Central Heating', parking: 'Underground', yearBuilt: 2023,
+        distance: '180m to metro', roi: 8.6, estMonthlyRentUSD: 1150, rating: 4.8,
+        phone: '+995 574 12 12 34', agent: 'Irakli Abashidze',
+        lat: 41.7219, lng: 44.7495,
+        amenities: ['Central Heating', 'AC', 'Parking', 'Wi-Fi'],
+        description: 'Versatile suite near Technical University metro. Ideal for small agency teams or executives wanting fast access across Tbilisi.',
+        images: [
+          'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=900&q=80',
+          'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=900&q=80'
+        ],
+        createdAt: 1734400100000
+      }
+    ];
+
+    const DISTRICT_GUIDES = [
+      { name: 'Seafront/Orbi', label: 'Batumi Seafront / Orbi', avgSqm: 1950, avgRent: 680, roi: '10.8%', img: 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=600&q=70' },
+      { name: 'Old Batumi', label: 'Old Batumi', avgSqm: 1720, avgRent: 820, roi: '8.4%', img: 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=600&q=70' },
+      { name: 'Vake', label: 'Vake (Tbilisi)', avgSqm: 1980, avgRent: 1450, roi: '8.2%', img: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=600&q=70' },
+      { name: 'Kobuleti', label: 'Kobuleti Coast', avgSqm: 1050, avgRent: 480, roi: '9.4%', img: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=70' }
+    ];
+
+    const I18N = {
+      en: {
+        brandTag: 'Buy • Rent • Invest', modeAll: 'All', modeBuy: 'Buy / Sell', modeRent: 'Long-Term Rent', modeDaily: 'Daily / Short-Term',
+        btnMapView: 'Map View', btnGridView: 'Grid View', btnSaved: 'Saved', btnPost: 'Post Property (2s)',
+        heroTitle: 'Buy, Rent & Invest in Georgia Real Estate',
+        heroSub: 'Verified properties in Batumi, Tbilisi, Kobuleti & Gonio — with live ROI data, interactive maps & instant owner chat.',
+        linkGuides: 'District ROI Guides', btnSaveSearch: 'Save Search', btnReset: 'Reset', guidesTitle: 'Neighborhood & ROI Guides'
+      },
+      ka: {
+        brandTag: 'ყიდვა • ქირა • ინვესტიცია', modeAll: 'ყველა', modeBuy: 'ყიდვა / გაყიდვა', modeRent: 'გრძელვადიანი', modeDaily: 'დღიურად',
+        btnMapView: 'რუკა', btnGridView: 'ბადე', btnSaved: 'შენახული', btnPost: 'დამატება (2წმ)',
+        heroTitle: 'იყიდეთ, იქირავეთ და დააბანდეთ საქართველოში',
+        heroSub: 'გადამოწმებული უძრავი ქონება ბათუმში, თბილისში, ქობულეთსა და გონიოში.',
+        linkGuides: 'უბნების ROI გიდი', btnSaveSearch: 'ძებნის შენახვა', btnReset: 'გასუფთავება', guidesTitle: 'უბნებისა და ROI გიდი'
+      },
+      ru: {
+        brandTag: 'Покупка • Аренда • Инвестиции', modeAll: 'Все', modeBuy: 'Купить / Продать', modeRent: 'Долгосрочно', modeDaily: 'Посуточно',
+        btnMapView: 'Карта', btnGridView: 'Сетка', btnSaved: 'Избранное', btnPost: 'Добавить (2с)',
+        heroTitle: 'Покупка, аренда и инвестиции в Грузии',
+        heroSub: 'Проверенная недвижимость в Батуми, Тбилиси, Кобулети и Гонио с аналитикой доходности.',
+        linkGuides: 'Гид по районам', btnSaveSearch: 'Сохранить поиск', btnReset: 'Сбросить', guidesTitle: 'Гид по районам и ROI'
+      }
+    };
+
+    // App State
+    let userListings = JSON.parse(localStorage.getItem(STORAGE_LISTINGS) || '[]');
+    let savedIds = JSON.parse(localStorage.getItem(STORAGE_SAVED) || '[]');
+    let state = {
+      currency: 'USD',
+      lang: 'en',
+      mode: 'All',
+      isMapView: false,
+      showSavedOnly: false,
+      amenities: new Set(),
+      uploadedPhotos: [],
+      activeProperty: null,
+      detailImgIdx: 0
+    };
+
+    let mapInstance = null;
+    let markersLayer = null;
+
+    function allProps() {
+      return [...userListings, ...SEED_PROPERTIES];
+    }
+
+    function fmtMoney(usd) {
+      const val = Math.round(usd * RATES[state.currency]);
+      return `${SYMBOLS[state.currency]}${val.toLocaleString()}`;
+    }
+
+    function fmtPriceLabel(p) {
+      const base = fmtMoney(p.priceUSD);
+      if (p.mode === 'Daily') return `${base}/night`;
+      if (p.mode === 'Rent') return `${base}/mo`;
+      return base;
+    }
+
+    function toast(msg) {
+      const c = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = 'pointer-events-auto px-4 py-2.5 rounded-xl bg-navy-900 text-white text-xs font-bold shadow-xl border border-emerald-500/40';
+      el.textContent = msg;
+      c.appendChild(el);
+      setTimeout(() => el.remove(), 2600);
+    }
+
+    function updateSavedBadge() {
+      document.getElementById('savedBadge').textContent = savedIds.length;
+    }
+
+    function toggleSave(id, e) {
+      if (e) e.stopPropagation();
+      const idx = savedIds.indexOf(id);
+      if (idx === -1) { savedIds.push(id); toast('Saved to favorites'); }
+      else { savedIds.splice(idx, 1); toast('Removed from favorites'); }
+      localStorage.setItem(STORAGE_SAVED, JSON.stringify(savedIds));
+      updateSavedBadge();
+      render();
+    }
+
+    function toggleSavedOnly() {
+      state.showSavedOnly = !state.showSavedOnly;
+      document.getElementById('savedFilterBanner').classList.toggle('hidden', !state.showSavedOnly);
+      render();
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      document.querySelectorAll('.mode-tab').forEach(btn => {
+        const active = btn.getAttribute('data-mode') === mode;
+        btn.className = btn.closest('nav')
+          ? `mode-tab px-3.5 py-1.5 rounded-lg transition-all ${active ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-600 hover:text-navy-900'}`
+          : `mode-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold ${active ? 'bg-navy-900 text-white' : 'bg-slate-100 text-slate-600'}`;
+      });
+      render();
+      document.getElementById('listingsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function filterByDistrict(d) {
+      document.getElementById('filterDistrict').value = d;
+      render();
+      document.getElementById('listingsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function saveCurrentSearch() {
+      const preset = {
+        mode: state.mode,
+        keyword: document.getElementById('filterKeyword').value,
+        district: document.getElementById('filterDistrict').value,
+        propType: document.getElementById('filterPropType').value,
+        rooms: document.getElementById('filterRooms').value,
+        maxPrice: document.getElementById('filterMaxPrice').value,
+        savedAt: new Date().toLocaleString()
+      };
+      const existing = JSON.parse(localStorage.getItem(STORAGE_SEARCHES) || '[]');
+      existing.unshift(preset);
+      localStorage.setItem(STORAGE_SEARCHES, JSON.stringify(existing.slice(0, 10)));
+      toast('Search preset saved to your browser!');
+    }
+
+    function resetFilters() {
+      state.mode = 'All';
+      state.showSavedOnly = false;
+      state.amenities.clear();
+      document.getElementById('savedFilterBanner').classList.add('hidden');
+      document.getElementById('filterKeyword').value = '';
+      document.getElementById('filterDistrict').value = 'All';
+      document.getElementById('filterPropType').value = 'All';
+      document.getElementById('filterRooms').value = 'All';
+      document.getElementById('filterMaxPrice').value = 350000;
+      document.getElementById('sortBy').value = 'featured';
+      document.querySelectorAll('.amenity-chip').forEach(b => {
+        b.className = 'amenity-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 hover:border-emerald-500 transition-colors';
+      });
+      setMode('All');
+    }
+
+    function getFilteredProperties() {
+      const kw = document.getElementById('filterKeyword').value.trim().toLowerCase();
+      const district = document.getElementById('filterDistrict').value;
+      const propType = document.getElementById('filterPropType').value;
+      const rooms = document.getElementById('filterRooms').value;
+      const maxUSD = Number(document.getElementById('filterMaxPrice').value);
+      const sort = document.getElementById('sortBy').value;
+
+      document.getElementById('maxPriceLabel').textContent = maxUSD >= 350000 ? 'Any' : `≤ ${fmtMoney(maxUSD)}`;
+
+      let list = allProps().filter(p => {
+        if (state.showSavedOnly && !savedIds.includes(p.id)) return false;
+        if (state.mode !== 'All' && p.mode !== state.mode) return false;
+        if (district !== 'All') {
+          if (district === 'Batumi' && p.city !== 'Batumi') return false;
+          else if (district === 'Tbilisi' && p.city !== 'Tbilisi') return false;
+          else if (!['Batumi', 'Tbilisi'].includes(district) && p.district !== district && p.city !== district) return false;
+        }
+        if (propType !== 'All' && p.propType !== propType) return false;
+        if (rooms !== 'All') {
+          const r = Number(rooms);
+          if (r === 0 && p.rooms !== 0) return false;
+          if (r > 0 && p.rooms < r) return false;
+        }
+        if (maxUSD < 350000 && p.priceUSD > maxUSD) return false;
+        for (const a of state.amenities) {
+          if (!(p.amenities || []).includes(a)) return false;
+        }
+        if (kw) {
+          const hay = `${p.code} ${p.title} ${p.complex} ${p.city} ${p.district} ${p.phone}`.toLowerCase();
+          if (!hay.includes(kw)) return false;
+        }
+        return true;
+      });
+
+      if (sort === 'featured') list.sort((a, b) => (b.vip ? 1 : 0) - (a.vip ? 1 : 0) || b.createdAt - a.createdAt);
+      else if (sort === 'newest') list.sort((a, b) => b.createdAt - a.createdAt);
+      else if (sort === 'price-asc') list.sort((a, b) => a.priceUSD - b.priceUSD);
+      else if (sort === 'price-desc') list.sort((a, b) => b.priceUSD - a.priceUSD);
+      else if (sort === 'sqm-asc') list.sort((a, b) => (a.priceUSD / a.area) - (b.priceUSD / b.area));
+      else if (sort === 'yield-desc') list.sort((a, b) => (b.roi || b.rating || 0) - (a.roi || a.rating || 0));
+
+      return list;
+    }
+
+    function render() {
+      const items = getFilteredProperties();
+      document.getElementById('resultsCount').textContent = items.length;
+      const grid = document.getElementById('listingsGrid');
+      const empty = document.getElementById('emptyState');
+
+      if (items.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+      } else {
+        empty.classList.add('hidden');
+        grid.innerHTML = items.map(p => {
+          const isSaved = savedIds.includes(p.id);
+          const perSqm = p.mode === 'Buy' ? `${fmtMoney(Math.round(p.priceUSD / p.area))}/m²` : (p.roi ? `ROI ~${p.roi}%` : '');
+          const roomTxt = p.rooms === 0 ? 'Studio' : `${p.rooms} BR`;
+          const waDigits = p.phone.replace(/\D/g, '');
+          const modePill = p.mode === 'Buy' ? 'bg-navy-900 text-white' : p.mode === 'Daily' ? 'bg-amber-600 text-white' : 'bg-emerald-600 text-white';
+
+          return `
+            <article id="card-${p.id}" onclick="openDetailModal('${p.id}')" class="prop-card cursor-pointer bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col">
+              <!-- Photo -->
+              <div class="relative h-48 bg-slate-100 overflow-hidden">
+                <img src="${p.images[0]}" onerror="this.src='https://placehold.co/600x400/0f172a/10b981?text=GeorgiaInvest'" alt="${p.title}" class="w-full h-full object-cover" />
+                <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${modePill}">${p.mode}</span>
+                  ${p.vip ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-500 text-white"><i class="fa-solid fa-crown mr-0.5"></i>VIP</span>` : ''}
+                  ${p.verified ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white/95 text-emerald-700"><i class="fa-solid fa-circle-check"></i> Verified</span>` : ''}
+                </div>
+                <button type="button" onclick="toggleSave('${p.id}', event)" class="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/95 hover:bg-white shadow flex items-center justify-center">
+                  <i class="${isSaved ? 'fa-solid text-rose-500' : 'fa-regular text-slate-500'} fa-heart text-xs"></i>
+                </button>
+                <div class="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-md bg-navy-900/80 text-white text-[10px] font-bold">${p.code}</div>
+                <div class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-md bg-black/65 text-white text-[10px] font-bold"><i class="fa-regular fa-images mr-1"></i>${p.images.length} photos</div>
+              </div>
+
+              <!-- Body -->
+              <div class="p-3.5 flex-1 flex flex-col">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="text-lg font-extrabold text-emerald-600 leading-tight">${fmtPriceLabel(p)}</div>
+                    <div class="text-[11px] font-semibold text-slate-500">${perSqm}</div>
+                  </div>
+                  ${p.mode === 'Daily' ? `<span class="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-700 text-xs font-extrabold border border-amber-200">★ ${p.rating}</span>` : `<span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 text-[10px] font-bold">${p.complex}</span>`}
+                </div>
+
+                <h3 class="font-bold text-navy-900 text-sm leading-snug mt-2 line-clamp-1">${p.title}</h3>
+                <div class="text-[11px] font-medium text-slate-500 mt-0.5"><i class="fa-solid fa-location-dot text-emerald-600 mr-1"></i>${p.district}, ${p.city}</div>
+
+                <!-- Dense Spec Strip -->
+                <div class="mt-2.5 pt-2.5 border-t border-slate-100 grid grid-cols-4 gap-1 text-[10px] font-bold text-slate-600 text-center">
+                  <div class="bg-slate-50 rounded-lg py-1">${p.area} m²</div>
+                  <div class="bg-slate-50 rounded-lg py-1">${roomTxt}</div>
+                  <div class="bg-slate-50 rounded-lg py-1">Fl ${p.floor}/${p.totalFloors}</div>
+                  <div class="bg-slate-50 rounded-lg py-1 truncate px-1">${p.distance.replace(' to ', ' ')}</div>
+                </div>
+
+                <!-- Quick Action Buttons -->
+                <div class="mt-3 pt-2.5 border-t border-slate-100 grid grid-cols-4 gap-1.5 text-[11px] font-bold">
+                  <a href="tel:${p.phone.replace(/\s/g, '')}" onclick="event.stopPropagation()" class="py-1.5 rounded-lg bg-slate-100 hover:bg-navy-900 hover:text-white text-navy-900 text-center transition-colors" title="Call"><i class="fa-solid fa-phone"></i></a>
+                  <a href="https://wa.me/${waDigits}" target="_blank" onclick="event.stopPropagation()" class="py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-700 text-center transition-colors" title="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+                  <a href="https://t.me/+${waDigits}" target="_blank" onclick="event.stopPropagation()" class="py-1.5 rounded-lg bg-sky-50 hover:bg-sky-500 hover:text-white text-sky-700 text-center transition-colors" title="Telegram"><i class="fa-brands fa-telegram"></i></a>
+                  <button type="button" onclick="event.stopPropagation(); openDetailModal('${p.id}')" class="py-1.5 rounded-lg bg-navy-900 hover:bg-emerald-600 text-white text-center transition-colors">Details</button>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      if (state.isMapView) updateMapMarkers(items);
+    }
+
+    // Leaflet Split Map View
+    function toggleMapView() {
+      state.isMapView = !state.isMapView;
+      const ws = document.getElementById('workspaceContainer');
+      const grid = document.getElementById('listingsGrid');
+      const mapCol = document.getElementById('mapColumn');
+      const btnText = document.getElementById('viewToggleText');
+      const btnIcon = document.getElementById('viewToggleIcon');
+
+      if (state.isMapView) {
+        ws.className = 'grid grid-cols-1 lg:grid-cols-12 gap-5';
+        document.getElementById('listingsColumn').className = 'lg:col-span-6';
+        grid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-4';
+        mapCol.className = 'lg:col-span-6 lg:sticky lg:top-[84px] h-[440px] lg:h-[calc(100vh-110px)] rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-slate-100';
+        btnText.textContent = I18N[state.lang].btnGridView;
+        btnIcon.className = 'fa-solid fa-table-cells text-emerald-600';
+        initMap();
+        setTimeout(() => {
+          mapInstance.invalidateSize();
+          updateMapMarkers(getFilteredProperties());
+        }, 120);
+      } else {
+        ws.className = 'grid grid-cols-1 gap-6';
+        document.getElementById('listingsColumn').className = '';
+        grid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5';
+        mapCol.classList.add('hidden');
+        btnText.textContent = I18N[state.lang].btnMapView;
+        btnIcon.className = 'fa-solid fa-map-location-dot text-emerald-600';
+      }
+    }
+
+    function initMap() {
+      if (mapInstance) return;
+      mapInstance = L.map('propertyMap').setView([41.6434, 41.6399], 11);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+      }).addTo(mapInstance);
+      markersLayer = L.layerGroup().addTo(mapInstance);
+    }
+
+    function updateMapMarkers(items) {
+      if (!mapInstance || !markersLayer) return;
+      markersLayer.clearLayers();
+      const bounds = [];
+
+      items.forEach(p => {
+        if (!p.lat || !p.lng) return;
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="price-pin ${p.vip ? 'vip-pin' : ''}">${fmtPriceLabel(p)}</div>`,
+          iconAnchor: [28, 12]
+        });
+
+        const marker = L.marker([p.lat, p.lng], { icon }).addTo(markersLayer);
+        marker.bindPopup(`
+          <div>
+            <img src="${p.images[0]}" class="w-full h-28 object-cover" />
+            <div class="p-3">
+              <div class="text-sm font-extrabold text-emerald-600">${fmtPriceLabel(p)}</div>
+              <div class="text-xs font-bold text-navy-900 truncate">${p.title}</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${p.area} m² • ${p.rooms === 0 ? 'Studio' : p.rooms + ' BR'} • ${p.district}</div>
+              <button onclick="openDetailModal('${p.id}')" class="mt-2 w-full py-1.5 rounded-lg bg-navy-900 text-white text-[11px] font-bold">View Details</button>
+            </div>
+          </div>
+        `);
+        marker.on('click', () => {
+          document.querySelectorAll('.prop-card').forEach(c => c.classList.remove('highlighted'));
+          const card = document.getElementById(`card-${p.id}`);
+          if (card) {
+            card.classList.add('highlighted');
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        });
+        bounds.push([p.lat, p.lng]);
+      });
+
+      if (bounds.length > 0) {
+        mapInstance.fitBounds(bounds, { padding: [36, 36], maxZoom: 13 });
+      }
+    }
+
+    // District Guides
+    function renderDistrictGuides() {
+      document.getElementById('districtGuidesGrid').innerHTML = DISTRICT_GUIDES.map(d => `
+        <div onclick="filterByDistrict('${d.name}')" class="group cursor-pointer rounded-2xl overflow-hidden border border-slate-200 bg-white hover:shadow-lg transition-all">
+          <div class="h-32 overflow-hidden relative">
+            <img src="${d.img}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+            <div class="absolute inset-0 bg-gradient-to-t from-navy-950/75 to-transparent"></div>
+            <div class="absolute bottom-2.5 left-3 text-white font-extrabold text-sm">${d.label}</div>
+          </div>
+          <div class="p-3 grid grid-cols-3 gap-1 text-center text-[11px]">
+            <div><div class="text-slate-400">Avg/m²</div><div class="font-extrabold text-navy-900">${fmtMoney(d.avgSqm)}</div></div>
+            <div><div class="text-slate-400">Rent/mo</div><div class="font-extrabold text-navy-900">${fmtMoney(d.avgRent)}</div></div>
+            <div><div class="text-slate-400">ROI</div><div class="font-extrabold text-emerald-600">${d.roi}</div></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Detail Modal
+    function openDetailModal(id) {
+      const p = allProps().find(x => x.id === id);
+      if (!p) return;
+      state.activeProperty = p;
+      state.detailImgIdx = 0;
+
+      document.getElementById('detailCode').textContent = p.code;
+      document.getElementById('detailModeBadge').textContent = p.mode;
+      document.getElementById('detailComplex').textContent = p.complex;
+      document.getElementById('detailTitle').textContent = p.title;
+      document.getElementById('detailLocationLine').textContent = `${p.district}, ${p.city} • ${p.distance}`;
+      document.getElementById('detailDesc').textContent = p.description;
+      document.getElementById('detailPriceMain').textContent = fmtPriceLabel(p);
+      document.getElementById('detailPriceSub').textContent = p.mode === 'Buy' ? `${fmtMoney(Math.round(p.priceUSD / p.area))}/m² · Est. ROI ${p.roi}%` : `Verified ${p.propType}`;
+
+      document.getElementById('detailSpecsGrid').innerHTML = [
+        ['Code', p.code], ['Complex', p.complex], ['Floor', `${p.floor}/${p.totalFloors}`],
+        ['Area', `${p.area} m²`], ['Rooms', p.rooms === 0 ? 'Studio' : p.rooms], ['Heating', p.heating],
+        ['Parking', p.parking], ['Year Built', p.yearBuilt], ['Distance', p.distance]
+      ].map(([k, v]) => `<div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100"><div class="text-[10px] text-slate-400 font-semibold">${k}</div><div class="text-xs font-extrabold text-navy-900 mt-0.5">${v}</div></div>`).join('');
+
+      document.getElementById('detailAmenities').innerHTML = (p.amenities || []).map(a => `<span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold">${a}</span>`).join('');
+
+      const showCalc = p.mode === 'Buy';
+      document.getElementById('roiCalculatorBox').classList.toggle('hidden', !showCalc);
+      if (showCalc) updateRoiCalc();
+
+      document.getElementById('detailAgentName').textContent = p.agent || 'GeorgiaInvest Partner';
+      document.getElementById('detailPhoneText').textContent = p.phone;
+      const digits = p.phone.replace(/\D/g, '');
+      const waMsg = encodeURIComponent(`Hello! I'm interested in ${p.code}: ${p.title} (${fmtPriceLabel(p)}).`);
+      document.getElementById('detailCallLink').href = `tel:${p.phone.replace(/\s/g, '')}`;
+      document.getElementById('detailWaLink').href = `https://wa.me/${digits}?text=${waMsg}`;
+      document.getElementById('detailTgLink').href = `https://t.me/+${digits}?text=${waMsg}`;
+
+      renderDetailCarousel();
+      document.getElementById('detailModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function renderDetailCarousel() {
+      const imgs = state.activeProperty.images;
+      document.getElementById('detailMainImg').src = imgs[state.detailImgIdx];
+      document.getElementById('detailPhotoCounter').textContent = `${state.detailImgIdx + 1} / ${imgs.length}`;
+      document.getElementById('detailThumbs').innerHTML = imgs.map((src, i) => `
+        <img src="${src}" onclick="state.detailImgIdx=${i}; renderDetailCarousel()" class="h-14 w-20 object-cover rounded-xl cursor-pointer border-2 ${i === state.detailImgIdx ? 'border-emerald-600' : 'border-transparent opacity-65'}" />
+      `).join('');
+    }
+
+    function moveDetailCarousel(delta) {
+      const len = state.activeProperty.images.length;
+      state.detailImgIdx = (state.detailImgIdx + delta + len) % len;
+      renderDetailCarousel();
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detailModal').classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    function updateRoiCalc() {
+      const p = state.activeProperty;
+      if (!p) return;
+      const down = Number(document.getElementById('calcDownPct').value) / 100;
+      const annualRate = Number(document.getElementById('calcRate').value) / 100;
+      const years = Number(document.getElementById('calcYears').value) || 15;
+      const principal = p.priceUSD * (1 - down);
+      const r = annualRate / 12;
+      const n = years * 12;
+      const monthly = r > 0 ? (principal * r) / (1 - Math.pow(1 + r, -n)) : principal / n;
+
+      document.getElementById('calcYieldBadge').textContent = `Est. Yield ${p.roi || 9.0}%`;
+      document.getElementById('calcMonthlyPayment').textContent = `${fmtMoney(monthly)}/mo`;
+      document.getElementById('calcMonthlyRent').textContent = `${fmtMoney(p.estMonthlyRentUSD || Math.round(p.priceUSD * 0.008))}/mo`;
+    }
+
+    function requestViewingDates() {
+      const d = document.getElementById('calDateIn').value || 'next available day';
+      toast(`Viewing request sent for ${state.activeProperty.code} (${d})`);
+    }
+
+    // 2-Second Direct Upload Modal
+    function openPostModal() {
+      state.uploadedPhotos = [];
+      document.getElementById('postPreviewGrid').classList.add('hidden');
+      document.getElementById('postPreviewGrid').innerHTML = '';
+      document.getElementById('postForm').reset();
+      document.getElementById('postModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+    function closePostModal() {
+      document.getElementById('postModal').classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    function compressPhoto(file) {
+      return new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onload = e => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const scale = Math.min(1, 800 / img.width);
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.72));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handlePostFiles(files) {
+      for (const f of Array.from(files).slice(0, 6)) {
+        if (!f.type.startsWith('image/')) continue;
+        if (state.uploadedPhotos.length >= 6) break;
+        state.uploadedPhotos.push(await compressPhoto(f));
+      }
+      const grid = document.getElementById('postPreviewGrid');
+      grid.classList.toggle('hidden', state.uploadedPhotos.length === 0);
+      grid.innerHTML = state.uploadedPhotos.map((src, i) => `
+        <div class="relative h-14 rounded-lg overflow-hidden border border-slate-200">
+          <img src="${src}" class="w-full h-full object-cover" />
+          <button type="button" onclick="state.uploadedPhotos.splice(${i},1); handlePostFiles([])" class="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 text-white text-[9px] flex items-center justify-center">×</button>
+        </div>
+      `).join('');
+    }
+
+    function handlePostSubmit(e) {
+      e.preventDefault();
+      const district = document.getElementById('postDistrict').value;
+      const city = ['Vake', 'Saburtalo', 'Old Tbilisi'].includes(district) ? 'Tbilisi' : district === 'Kobuleti' ? 'Kobuleti' : district === 'Gonio' ? 'Gonio' : 'Batumi';
+      const coords = {
+        Batumi: [41.643 + (Math.random() - 0.5) * 0.02, 41.63 + (Math.random() - 0.5) * 0.02],
+        Tbilisi: [41.71 + (Math.random() - 0.5) * 0.02, 44.76 + (Math.random() - 0.5) * 0.02],
+        Kobuleti: [41.82, 41.775],
+        Gonio: [41.572, 41.571]
+      }[city];
+      const floorRaw = (document.getElementById('postFloor').value || '5/18').split('/');
+      const code = `GI-${Math.floor(2000 + Math.random() * 7999)}`;
+
+      const prop = {
+        id: 'u-' + Date.now(), code,
+        mode: document.getElementById('postMode').value,
+        propType: document.getElementById('postType').value,
+        vip: false, verified: true,
+        title: document.getElementById('postTitle').value.trim(),
+        complex: 'Direct Owner Listing',
+        city, district,
+        priceUSD: Number(document.getElementById('postPrice').value),
+        area: Number(document.getElementById('postArea').value) || 50,
+        rooms: Number(document.getElementById('postRooms').value),
+        floor: Number(floorRaw[0]) || 1,
+        totalFloors: Number(floorRaw[1]) || 12,
+        heating: 'Central Heating', parking: 'Available', yearBuilt: 2024,
+        distance: '250m to center', roi: 9.5, estMonthlyRentUSD: Math.round(Number(document.getElementById('postPrice').value) * 0.008),
+        rating: 4.8,
+        phone: document.getElementById('postPhone').value.trim(),
+        agent: 'Direct Owner',
+        lat: coords[0], lng: coords[1],
+        amenities: Array.from(document.querySelectorAll('.post-am:checked')).map(c => c.value),
+        description: `Published directly by owner via GeorgiaInvest.ge (${code}). Call or message directly for viewing.`,
+        images: state.uploadedPhotos.length ? [...state.uploadedPhotos] : ['https://placehold.co/900x600/0f172a/10b981?text=Owner+Property'],
+        createdAt: Date.now()
+      };
+
+      userListings.unshift(prop);
+      try { localStorage.setItem(STORAGE_LISTINGS, JSON.stringify(userListings)); } catch (_) {}
+      closePostModal();
+      render();
+      toast(`Published ${code}! Now live on Grid & Map.`);
+    }
+
+    // AI Assistant Bot & Live Chat Widget
+    function toggleChatWidget() {
+      const panel = document.getElementById('chatWidgetPanel');
+      panel.classList.toggle('hidden');
+      if (!panel.classList.contains('hidden') && document.getElementById('chatMessages').children.length === 0) {
+        addBotMsg('Welcome to <strong>GeorgiaInvest.ge</strong>! Ask me to find sea-view rentals, high-ROI investments, or tap a quick button below.');
+      }
+    }
+
+    function switchChatTab(tab) {
+      const isBot = tab === 'bot';
+      document.getElementById('chatBotView').classList.toggle('hidden', !isBot);
+      document.getElementById('chatHostView').classList.toggle('hidden', isBot);
+      document.getElementById('chatTabBot').className = isBot ? 'py-2 bg-white text-emerald-700 border-b-2 border-emerald-600' : 'py-2 text-slate-500 hover:text-navy-900';
+      document.getElementById('chatTabHost').className = !isBot ? 'py-2 bg-white text-emerald-700 border-b-2 border-emerald-600' : 'py-2 text-slate-500 hover:text-navy-900';
+    }
+
+    function openChatWithListing() {
+      const code = state.activeProperty ? state.activeProperty.code : '';
+      closeDetailModal();
+      const panel = document.getElementById('chatWidgetPanel');
+      if (panel.classList.contains('hidden')) panel.classList.remove('hidden');
+      switchChatTab('host');
+      document.getElementById('hostCodeInput').value = code;
+    }
+
+    function addBotMsg(html) {
+      const box = document.getElementById('chatMessages');
+      const div = document.createElement('div');
+      div.className = 'bg-white border border-slate-200 rounded-2xl rounded-tl-sm p-2.5 text-navy-900 shadow-sm';
+      div.innerHTML = html;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function addUserMsg(text) {
+      const box = document.getElementById('chatMessages');
+      const div = document.createElement('div');
+      div.className = 'ml-auto max-w-[85%] bg-navy-900 text-white rounded-2xl rounded-tr-sm p-2.5';
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function respondToQuery(text) {
+      const q = text.toLowerCase();
+      if (q.includes('how to list') || q.includes('post')) {
+        addBotMsg('Click the green <strong>+ Post Property (2s)</strong> button at the top right, drag & drop photos, enter your phone number and price, and publish instantly!');
+        return;
+      }
+      if (q.includes('human') || q.includes('agent') || q.includes('contact')) {
+        addBotMsg('You can switch to the <strong>Host / Agent Inquiry</strong> tab or reach us directly:<br><a href="https://wa.me/995555102030" target="_blank" class="inline-block mt-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">WhatsApp Agent</a> <a href="https://t.me/+995555102030" target="_blank" class="inline-block mt-1.5 px-2.5 py-1 rounded-lg bg-sky-500 text-white font-bold">Telegram</a>');
+        return;
+      }
+
+      let matches = allProps().filter(p => {
+        if (q.includes('sea view') && !(p.amenities || []).includes('Sea View')) return false;
+        if (q.includes('roi') || q.includes('invest') || q.includes('buy')) return p.mode === 'Buy';
+        if (q.includes('rent')) return p.mode === 'Rent' || p.mode === 'Daily';
+        return `${p.title} ${p.city} ${p.district} ${p.code} ${p.complex}`.toLowerCase().includes(q);
+      }).slice(0, 3);
+
+      if (matches.length === 0) matches = allProps().slice(0, 2);
+
+      const cardsHtml = matches.map(p => `
+        <div onclick="openDetailModal('${p.id}')" class="mt-2 p-2 rounded-xl bg-slate-50 border border-slate-200 hover:border-emerald-500 cursor-pointer flex gap-2 items-center">
+          <img src="${p.images[0]}" class="w-12 h-12 rounded-lg object-cover shrink-0" />
+          <div class="min-w-0">
+            <div class="font-extrabold text-emerald-600">${fmtPriceLabel(p)}</div>
+            <div class="font-bold text-navy-900 truncate">${p.title}</div>
+            <div class="text-[10px] text-slate-500">${p.code} • ${p.district}</div>
+          </div>
+        </div>
+      `).join('');
+
+      addBotMsg(`Here are top live matches for <em>"${text}"</em>:${cardsHtml}`);
+    }
+
+    function sendBotQuick(text) {
+      addUserMsg(text);
+      setTimeout(() => respondToQuery(text), 220);
+    }
+
+    function handleChatSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('chatInput');
+      const val = input.value.trim();
+      if (!val) return;
+      input.value = '';
+      addUserMsg(val);
+      setTimeout(() => respondToQuery(val), 250);
+    }
+
+    function handleHostInquiry(e) {
+      e.preventDefault();
+      toast('Inquiry sent! An agent will contact you shortly.');
+      e.target.reset();
+      switchChatTab('bot');
+    }
+
+    // Event Wiring
+    document.querySelectorAll('.currency-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.currency = btn.getAttribute('data-currency');
+        document.querySelectorAll('.currency-btn').forEach(b => {
+          const active = b.getAttribute('data-currency') === state.currency;
+          b.className = `currency-btn px-2 py-0.5 rounded-md text-[11px] font-bold transition-all ${active ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:text-white'}`;
+        });
+        render();
+        renderDistrictGuides();
+        if (state.activeProperty && !document.getElementById('detailModal').classList.contains('hidden')) {
+          document.getElementById('detailPriceMain').textContent = fmtPriceLabel(state.activeProperty);
+          if (state.activeProperty.mode === 'Buy') updateRoiCalc();
+        }
+      });
+    });
+
+    document.getElementById('langSelect').addEventListener('change', e => {
+      state.lang = e.target.value;
+      const dict = I18N[state.lang];
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key]) el.textContent = dict[key];
+      });
+    });
+
+    document.querySelectorAll('.mode-tab').forEach(btn => {
+      btn.addEventListener('click', () => setMode(btn.getAttribute('data-mode')));
+    });
+
+    document.querySelectorAll('.amenity-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const a = btn.getAttribute('data-amenity');
+        if (state.amenities.has(a)) {
+          state.amenities.delete(a);
+          btn.className = 'amenity-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 hover:border-emerald-500 transition-colors';
+        } else {
+          state.amenities.add(a);
+          btn.className = 'amenity-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border border-emerald-600 bg-emerald-600 text-white transition-colors';
+        }
+        render();
+      });
+    });
+
+    ['filterKeyword', 'filterDistrict', 'filterPropType', 'filterRooms', 'filterMaxPrice', 'sortBy'].forEach(id => {
+      document.getElementById(id).addEventListener('input', render);
+      document.getElementById(id).addEventListener('change', render);
+    });
+
+    document.getElementById('postPhotoInput').addEventListener('change', e => handlePostFiles(e.target.files));
+    const dz = document.getElementById('postDropZone');
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('bg-emerald-100'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('bg-emerald-100'));
+    dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('bg-emerald-100'); handlePostFiles(e.dataTransfer.files); });
+
+    document.getElementById('detailModal').addEventListener('click', e => { if (e.target.id === 'detailModal') closeDetailModal(); });
+    document.getElementById('postModal').addEventListener('click', e => { if (e.target.id === 'postModal') closePostModal(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeDetailModal(); closePostModal(); } });
+
+    // Initialize
+    window.addEventListener('DOMContentLoaded', () => {
+      updateSavedBadge();
+      renderDistrictGuides();
+      render();
+    });
+  </script>
+</body>
+</html>
